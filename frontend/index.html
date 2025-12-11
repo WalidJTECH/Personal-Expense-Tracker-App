@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Personal Expense Tracker</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      padding: 20px;
+      max-width: 900px;
+      margin: 0 auto;
+      background: #f4f4f4;
+    }
+    h1 {
+      text-align: center;
+    }
+    .card {
+      background: #fff;
+      padding: 16px;
+      margin-bottom: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    label {
+      display: block;
+      margin-top: 8px;
+    }
+    input, select, textarea, button {
+      margin-top: 4px;
+      padding: 8px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    button {
+      cursor: pointer;
+      margin-top: 12px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+    th, td {
+      border: 1px solid #ddd;
+      padding: 8px;
+      text-align: left;
+      font-size: 14px;
+    }
+    th {
+      background: #eee;
+    }
+    .actions button {
+      width: auto;
+      margin-right: 6px;
+    }
+    .status {
+      margin-top: 10px;
+      font-size: 14px;
+    }
+    .status.success {
+      color: green;
+    }
+    .status.error {
+      color: red;
+    }
+  </style>
+</head>
+<body>
+  <h1>Personal Expense Tracker</h1>
+
+  <div class="card">
+    <h2 id="form-title">Add Expense</h2>
+    <form id="expense-form">
+      <input type="hidden" id="expenseId" />
+
+      <label>
+        Amount
+        <input type="number" step="0.01" id="amount" required />
+      </label>
+
+      <label>
+        Date
+        <input type="date" id="date" required />
+      </label>
+
+      <label>
+        Category
+        <select id="category" required>
+          <option value="">Select category</option>
+          <option value="Food">Food</option>
+          <option value="Fuel">Fuel</option>
+          <option value="Shopping">Shopping</option>
+          <option value="Bills">Bills</option>
+          <option value="Other">Other</option>
+        </select>
+      </label>
+
+      <label>
+        Description
+        <textarea id="description" rows="2"></textarea>
+      </label>
+
+      <button type="submit" id="submit-btn">Save Expense</button>
+      <button type="button" id="cancel-edit-btn" style="display:none;">Cancel Edit</button>
+
+      <div id="form-status" class="status"></div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Expenses</h2>
+    <button type="button" id="refresh-btn">Refresh List</button>
+    <div id="list-status" class="status"></div>
+
+    <table id="expenses-table">
+      <thead>
+        <tr>
+          <th>Amount</th>
+          <th>Date</th>
+          <th>Category</th>
+          <th>Description</th>
+          <th>Expense ID</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="expenses-body">
+        <!-- Filled by JS -->
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    // 🔧 CHANGE THIS TO YOUR API BASE URL
+   const API_BASE_URL = "https://ur8r8v5kfg.execute-api.us-east-2.amazonaws.com/dev";
+    const expenseForm = document.getElementById("expense-form");
+    const expenseIdInput = document.getElementById("expenseId");
+    const amountInput = document.getElementById("amount");
+    const dateInput = document.getElementById("date");
+    const categoryInput = document.getElementById("category");
+    const descriptionInput = document.getElementById("description");
+
+    const formStatus = document.getElementById("form-status");
+    const listStatus = document.getElementById("list-status");
+    const formTitle = document.getElementById("form-title");
+    const submitBtn = document.getElementById("submit-btn");
+    const cancelEditBtn = document.getElementById("cancel-edit-btn");
+
+    const expensesBody = document.getElementById("expenses-body");
+    const refreshBtn = document.getElementById("refresh-btn");
+
+    function setFormStatus(msg, isError = false) {
+      formStatus.textContent = msg;
+      formStatus.className = "status " + (isError ? "error" : "success");
+    }
+
+    function setListStatus(msg, isError = false) {
+      listStatus.textContent = msg;
+      listStatus.className = "status " + (isError ? "error" : "success");
+    }
+
+    function resetForm() {
+      expenseIdInput.value = "";
+      amountInput.value = "";
+      dateInput.value = "";
+      categoryInput.value = "";
+      descriptionInput.value = "";
+      formTitle.textContent = "Add Expense";
+      submitBtn.textContent = "Save Expense";
+      cancelEditBtn.style.display = "none";
+      setFormStatus("");
+    }
+
+    async function fetchExpenses() {
+      try {
+        setListStatus("Loading...");
+        const res = await fetch(API_BASE_URL + "/expenses");
+        const data = await res.json(); // { statusCode, body: "..." }
+
+        const body = typeof data.body === "string" ? JSON.parse(data.body) : data.body;
+        const expenses = body.expenses || [];
+
+        expensesBody.innerHTML = "";
+
+        if (expenses.length === 0) {
+          setListStatus("No expenses yet.");
+          return;
+        }
+
+        expenses.forEach(exp => {
+          const tr = document.createElement("tr");
+
+          const tdAmount = document.createElement("td");
+          tdAmount.textContent = exp.amount;
+          tr.appendChild(tdAmount);
+
+          const tdDate = document.createElement("td");
+          tdDate.textContent = exp.date;
+          tr.appendChild(tdDate);
+
+          const tdCategory = document.createElement("td");
+          tdCategory.textContent = exp.category;
+          tr.appendChild(tdCategory);
+
+          const tdDescription = document.createElement("td");
+          tdDescription.textContent = exp.description;
+          tr.appendChild(tdDescription);
+
+          const tdId = document.createElement("td");
+          tdId.textContent = exp.expenseId;
+          tr.appendChild(tdId);
+
+          const tdActions = document.createElement("td");
+          tdActions.className = "actions";
+
+          const editBtn = document.createElement("button");
+          editBtn.textContent = "Edit";
+          editBtn.onclick = () => {
+            expenseIdInput.value = exp.expenseId;
+            amountInput.value = exp.amount;
+            dateInput.value = exp.date;
+            categoryInput.value = exp.category;
+            descriptionInput.value = exp.description;
+            formTitle.textContent = "Edit Expense";
+            submitBtn.textContent = "Update Expense";
+            cancelEditBtn.style.display = "inline-block";
+            setFormStatus("");
+          };
+
+          const deleteBtn = document.createElement("button");
+          deleteBtn.textContent = "Delete";
+          deleteBtn.onclick = () => {
+            if (confirm("Delete this expense?")) {
+              deleteExpense(exp.expenseId);
+            }
+          };
+
+          tdActions.appendChild(editBtn);
+          tdActions.appendChild(deleteBtn);
+          tr.appendChild(tdActions);
+
+          expensesBody.appendChild(tr);
+        });
+
+        setListStatus("Loaded " + expenses.length + " expenses.");
+      } catch (err) {
+        console.error(err);
+        setListStatus("Failed to load expenses: " + err.message, true);
+      }
+    }
+
+    async function createExpense(expense) {
+      const res = await fetch(API_BASE_URL + "/expenses", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(expense)
+      });
+
+      const data = await res.json();
+      const body = typeof data.body === "string" ? JSON.parse(data.body) : data.body;
+
+      if (data.statusCode !== 201) {
+        throw new Error(body.message || "Create failed");
+      }
+
+      return body;
+    }
+
+    async function updateExpense(expense) {
+      const res = await fetch(API_BASE_URL + "/expenses", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(expense)
+      });
+
+      const data = await res.json();
+      const body = typeof data.body === "string" ? JSON.parse(data.body) : data.body;
+
+      if (data.statusCode !== 200) {
+        throw new Error(body.message || "Update failed");
+      }
+
+      return body;
+    }
+
+    async function deleteExpense(expenseId) {
+      try {
+        setListStatus("Deleting...");
+        const res = await fetch(API_BASE_URL + "/expenses", {
+          method: "DELETE",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ expenseId })
+        });
+
+        const data = await res.json();
+        const body = typeof data.body === "string" ? JSON.parse(data.body) : data.body;
+
+        if (data.statusCode !== 200) {
+          throw new Error(body.message || "Delete failed");
+        }
+
+        setListStatus("Deleted expense " + expenseId);
+        fetchExpenses();
+      } catch (err) {
+        console.error(err);
+        setListStatus("Failed to delete: " + err.message, true);
+      }
+    }
+
+    expenseForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const expense = {
+        expenseId: expenseIdInput.value || undefined,
+        amount: parseFloat(amountInput.value),
+        date: dateInput.value,
+        category: categoryInput.value,
+        description: descriptionInput.value
+      };
+
+      try {
+        setFormStatus("Saving...");
+        if (expense.expenseId) {
+          await updateExpense(expense);
+          setFormStatus("Expense updated successfully.");
+        } else {
+          await createExpense(expense);
+          setFormStatus("Expense created successfully.");
+        }
+        resetForm();
+        fetchExpenses();
+      } catch (err) {
+        console.error(err);
+        setFormStatus("Error: " + err.message, true);
+      }
+    });
+
+    cancelEditBtn.addEventListener("click", () => {
+      resetForm();
+    });
+
+    refreshBtn.addEventListener("click", () => {
+      fetchExpenses();
+    });
+
+    // Load expenses on page load
+    fetchExpenses();
+  </script>
+</body>
+</html>
